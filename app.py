@@ -1,7 +1,6 @@
 import threading
 
 import av
-import cv2
 import mediapipe as mp
 import streamlit as st
 from streamlit_webrtc import VideoProcessorBase, webrtc_streamer
@@ -13,27 +12,17 @@ st.set_page_config(
     layout="centered",
 )
 
-st.markdown(
-    """
-    <style>
-    .block-container {max-width: 900px; padding-top: 1.4rem; padding-bottom: 2rem;}
-    .stMetric {background: #f7f8fa; border: 1px solid #e5e7eb;
-               padding: 12px; border-radius: 10px;}
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
-
 st.title("🤟 HandTalk")
 st.caption("Sign Gesture Detection | CBSE Class XII Artificial Intelligence")
 st.write(
-    "A student project demonstrating hand detection and simple static-pose "
-    "classification using a webcam."
+    "A student-built computer-vision demonstration that detects a hand "
+    "and classifies a few simple static hand poses."
 )
 
 st.info(
-    "Educational prototype only: this application recognises a few approximate "
-    "hand poses. It is not a complete Indian Sign Language (ISL) or ASL translator."
+    "Educational prototype only. This is not a complete Indian Sign Language "
+    "(ISL) or ASL translator. Real sign languages also use movement, orientation, "
+    "facial expressions and context."
 )
 
 mp_hands = mp.solutions.hands
@@ -41,7 +30,7 @@ mp_draw = mp.solutions.drawing_utils
 
 
 def classify_pose(hand):
-    """Transparent landmark rules for a small set of static hand poses."""
+    """Simple geometric rules; this is not a trained ML classifier."""
     p = hand.landmark
 
     index_up = p[8].y < p[6].y
@@ -49,7 +38,6 @@ def classify_pose(hand):
     ring_up = p[16].y < p[14].y
     little_up = p[20].y < p[18].y
 
-    # Approximate thumb extension; camera angle and handedness affect this rule.
     palm_width = abs(p[5].x - p[17].x) + 1e-6
     thumb_out = abs(p[4].x - p[2].x) > 0.55 * palm_width
 
@@ -72,9 +60,8 @@ def classify_pose(hand):
 
 class HandTalkProcessor(VideoProcessorBase):
     def __init__(self):
-        self.lock = threading.Lock()
         self.hands_lock = threading.Lock()
-        self.hands = mp_hands.Hands(
+        self.detector = mp_hands.Hands(
             static_image_mode=False,
             max_num_hands=1,
             model_complexity=0,
@@ -83,46 +70,41 @@ class HandTalkProcessor(VideoProcessorBase):
         )
 
     def recv(self, frame: av.VideoFrame) -> av.VideoFrame:
-        image = frame.to_ndarray(format="bgr24")
-        rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+        # Use MediaPipe's own drawing utilities; no OpenCV import is needed.
+        image = frame.to_ndarray(format="rgb24")
 
         with self.hands_lock:
-            result = self.hands.process(rgb)
-
-        label = "NO HAND DETECTED"
+            result = self.detector.process(image)
 
         if result.multi_hand_landmarks:
             hand = result.multi_hand_landmarks[0]
             label = classify_pose(hand)
+
             mp_draw.draw_landmarks(
                 image,
                 hand,
                 mp_hands.HAND_CONNECTIONS,
             )
 
-        cv2.rectangle(image, (8, 8), (330, 54), (35, 35, 35), -1)
-        cv2.putText(
-            image,
-            label,
-            (18, 39),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.75,
-            (255, 255, 255),
-            2,
-            cv2.LINE_AA,
-        )
+            # Draw a small label using Pillow, avoiding cv2 and libGL.
+            try:
+                from PIL import Image, ImageDraw
+                pil_image = Image.fromarray(image)
+                draw = ImageDraw.Draw(pil_image)
+                draw.rounded_rectangle((8, 8, 260, 48), radius=7, fill=(30, 30, 30))
+                draw.text((18, 19), label, fill=(255, 255, 255))
+                image = __import__("numpy").asarray(pil_image)
+            except Exception:
+                pass
 
-        return av.VideoFrame.from_ndarray(image, format="bgr24")
+        return av.VideoFrame.from_ndarray(image, format="rgb24")
 
 
 st.subheader("Live camera detection")
-st.write(
-    "Press START and allow camera access when your browser asks. "
-    "Use good lighting and keep one hand visible."
-)
+st.write("Press START and allow camera permission in your browser.")
 
 webrtc_streamer(
-    key="handtalk-live-camera",
+    key="handtalk-live",
     video_processor_factory=HandTalkProcessor,
     media_stream_constraints={"video": True, "audio": False},
     rtc_configuration={
@@ -131,35 +113,31 @@ webrtc_streamer(
     async_processing=True,
 )
 
-with st.expander("Supported demo poses"):
+with st.expander("Supported demonstration poses"):
     st.markdown(
-        "- **Open palm:** four fingers appear extended\n"
-        "- **Peace pose:** index and middle fingers appear extended\n"
-        "- **Pointing:** index finger appears extended\n"
-        "- **Thumb out:** other fingers appear folded and thumb appears extended\n"
-        "- **Fist:** fingers appear folded\n"
-        "- **Three fingers:** three fingers appear extended\n"
-        "- **Hand detected:** a hand is visible but does not match the listed rules"
+        "- Open palm\n"
+        "- Peace pose\n"
+        "- Pointing\n"
+        "- Thumb out\n"
+        "- Fist\n"
+        "- Three fingers\n"
+        "- Hand detected (other poses)"
     )
 
-with st.expander("How the application works"):
+with st.expander("How it works"):
     st.markdown(
-        "1. The browser captures a live camera stream using WebRTC.\n"
-        "2. OpenCV converts each frame from BGR to RGB.\n"
-        "3. MediaPipe detects hand landmarks.\n"
-        "4. Simple position rules estimate which fingers are extended.\n"
-        "5. The application displays the matching pose label."
+        "1. The browser streams camera frames through WebRTC.\n"
+        "2. MediaPipe detects hand landmarks.\n"
+        "3. Simple landmark-position rules estimate extended fingers.\n"
+        "4. A matching pose label is displayed with the hand landmarks."
     )
 
 with st.expander("Limitations and privacy"):
     st.markdown(
-        "- This is rule-based computer vision, not a trained machine-learning model.\n"
-        "- It recognises a few static poses, not complete signs or sentences.\n"
-        "- Camera angle, lighting and hand orientation can affect results.\n"
-        "- Sign languages also use movement, facial expression and context.\n"
+        "- This uses rule-based pose recognition, not a trained model.\n"
+        "- Lighting, camera angle and hand orientation affect results.\n"
+        "- It does not translate complete signs, words or sentences.\n"
         "- The application does not intentionally save camera frames."
     )
 
-st.caption(
-    "Built with Python, Streamlit, Streamlit-WebRTC, OpenCV and MediaPipe."
-)
+st.caption("Python • Streamlit • Streamlit-WebRTC • MediaPipe")

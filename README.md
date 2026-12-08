@@ -1,22 +1,19 @@
-# HandTalk — final Streamlit deployment
+# HandTalk Streamlit deployment fix
 
-Upload these four files to the ROOT of the GitHub repository:
-- app.py
-- requirements.txt
-- runtime.txt
-- packages.txt
+## Critical: select Python 3.12 in Streamlit Cloud
+The supplied logs show Python 3.14.10. `mediapipe==0.10.21` does not provide
+a wheel for Python 3.14; its available CPython wheels include 3.9–3.12.
+`runtime.txt` does not select the Python version on Streamlit Community Cloud.
 
-Important deployment fixes:
-- runtime.txt selects Python 3.12, supported by MediaPipe 0.10.21.
-- packages.txt installs Linux libraries libGL and libglib required by OpenCV.
-- requirements.txt pins a compatible set of Python packages.
+For an existing app, Streamlit requires deleting and redeploying to change
+the Python version:
+1. Save your app's repository, branch, entrypoint and any secrets.
+2. Delete the existing app from the Streamlit Community Cloud dashboard.
+3. Create the app again using the same repository, branch and `app.py` entrypoint.
+4. Open Advanced settings and select Python 3.12 before deploying.
+5. Keep `app.py`, `requirements.txt`, and `packages.txt` in the repository root.
 
-In Streamlit Community Cloud:
-1. Commit all four files to the repository root.
-2. Main file path: app.py
-3. Reboot/redeploy the app so the environment is rebuilt.
-4. Open the HTTPS app and press START; allow camera permission.
+`packages.txt` installs Linux libraries used by native computer-vision dependencies.
+The app does not directly import cv2; it uses MediaPipe landmark detection.
 
-If an old Python 3.14 environment remains, delete/recreate the Streamlit app after committing runtime.txt, or use the app's settings to reboot and rebuild its environment.
-
-This app is a small rule-based static-pose demonstration, not a full sign-language translator. Syntax is checked, but cloud deployment and camera operation must be verified on the user's app.
+This is a rule-based static-pose classroom demo, not a complete ISL/ASL translator.
