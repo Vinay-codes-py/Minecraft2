@@ -1,15 +1,22 @@
-# HandTalk — CBSE Class XII AI project
+# HandTalk — final Streamlit deployment
 
-## Files
-- `app.py` — Streamlit app with browser camera, MediaPipe hand landmarks and simple rule-based pose labels.
-- `requirements.txt` — deployment dependencies.
-- `sample_gesture_dataset.csv` — illustrative finger-state rule examples. These are NOT real images or measured training samples.
+Upload these four files to the ROOT of the GitHub repository:
+- app.py
+- requirements.txt
+- runtime.txt
+- packages.txt
 
-## Deploy on Streamlit Community Cloud
-1. Create a GitHub repository and upload all three files.
-2. Open https://share.streamlit.io/ and create an app.
-3. Select the repository and set the main file path to `app.py`.
-4. Deploy. Open the app using HTTPS and press START; allow camera access.
+Important deployment fixes:
+- runtime.txt selects Python 3.12, supported by MediaPipe 0.10.21.
+- packages.txt installs Linux libraries libGL and libglib required by OpenCV.
+- requirements.txt pins a compatible set of Python packages.
 
-## Notes
-This is a static-pose demonstration, not a complete ISL/ASL translator. Do not report accuracy unless you have conducted and documented a real test with labelled samples.
+In Streamlit Community Cloud:
+1. Commit all four files to the repository root.
+2. Main file path: app.py
+3. Reboot/redeploy the app so the environment is rebuilt.
+4. Open the HTTPS app and press START; allow camera permission.
+
+If an old Python 3.14 environment remains, delete/recreate the Streamlit app after committing runtime.txt, or use the app's settings to reboot and rebuild its environment.
+
+This app is a small rule-based static-pose demonstration, not a full sign-language translator. Syntax is checked, but cloud deployment and camera operation must be verified on the user's app.
